@@ -8,6 +8,10 @@ The repository models six infrastructure stacks managed with [OpenTofu],
 deployed to two environments (`dev`, `stg`). The `dev/ci/` source produces
 both CI platforms with correct cross-stack job ordering on each.
 
+## Testing
+
+See [`docs/testing.md`](docs/testing.md) for the scenario harness that checks which jobs run on GitHub and GitLab.
+
 ## Pipelines
 
 ### GitHub Actions
