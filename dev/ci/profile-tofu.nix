@@ -34,6 +34,8 @@
     github-actions = {
       defaultRunsOn = "ubuntu-latest";
       changes.enable = true;
+      # The profile installs Nix on the runner; the nixos/nix image is GitLab-only.
+      images.enable = false;
     };
 
     jobSets.profile-tofu = {
@@ -75,9 +77,9 @@
         env.TF_IN_AUTOMATION = "1";
         gitlab-ci.needs = "$[[ inputs.plan_needs ]]";
         commands = [
-          "tofu -chdir=terraform/$STACK/$COMPONENT init -backend-config=deployments/$DEPLOYMENT/backend.tfbackend -backend-config=\"path=terraform.tfstate-$DEPLOYMENT\""
-          "tofu -chdir=terraform/$STACK/$COMPONENT validate"
-          "tofu -chdir=terraform/$STACK/$COMPONENT plan -var-file=deployments/$DEPLOYMENT/terraform.tfvars -out=tfplan-$DEPLOYMENT"
+          "tofu -chdir=\"terraform/$STACK/$COMPONENT\" init -backend-config=\"deployments/$DEPLOYMENT/backend.tfbackend\" -backend-config=\"path=terraform.tfstate-$DEPLOYMENT\""
+          "tofu -chdir=\"terraform/$STACK/$COMPONENT\" validate"
+          "tofu -chdir=\"terraform/$STACK/$COMPONENT\" plan -var-file=\"deployments/$DEPLOYMENT/terraform.tfvars\" -out=\"tfplan-$DEPLOYMENT\""
         ];
         artifacts.upload = {
           name = "\${{ inputs.stack }}-\${{ inputs.component }}-\${{ inputs.deployment }}-plan";
@@ -91,8 +93,8 @@
         env.TF_IN_AUTOMATION = "1";
         needs = [ { job = "plan"; } ];
         commands = [
-          "tofu -chdir=terraform/$STACK/$COMPONENT init -backend-config=deployments/$DEPLOYMENT/backend.tfbackend -backend-config=\"path=terraform.tfstate-$DEPLOYMENT\""
-          "tofu -chdir=terraform/$STACK/$COMPONENT apply -auto-approve tfplan-$DEPLOYMENT"
+          "tofu -chdir=\"terraform/$STACK/$COMPONENT\" init -backend-config=\"deployments/$DEPLOYMENT/backend.tfbackend\" -backend-config=\"path=terraform.tfstate-$DEPLOYMENT\""
+          "tofu -chdir=\"terraform/$STACK/$COMPONENT\" apply -auto-approve \"tfplan-$DEPLOYMENT\""
         ];
         artifacts.download = {
           name = "\${{ inputs.stack }}-\${{ inputs.component }}-\${{ inputs.deployment }}-plan";

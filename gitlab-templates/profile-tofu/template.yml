@@ -29,8 +29,8 @@ $[[ inputs.stack ]]_$[[ inputs.component ]]_$[[ inputs.deployment ]]_deploy:
       job: $[[ inputs.stack ]]_$[[ inputs.component ]]_$[[ inputs.deployment ]]_plan
       optional: false
   script:
-    - tofu -chdir=terraform/$STACK/$COMPONENT init -backend-config=deployments/$DEPLOYMENT/backend.tfbackend -backend-config="path=terraform.tfstate-$DEPLOYMENT"
-    - tofu -chdir=terraform/$STACK/$COMPONENT apply -auto-approve tfplan-$DEPLOYMENT
+    - tofu -chdir="terraform/$STACK/$COMPONENT" init -backend-config="deployments/$DEPLOYMENT/backend.tfbackend" -backend-config="path=terraform.tfstate-$DEPLOYMENT"
+    - tofu -chdir="terraform/$STACK/$COMPONENT" apply -auto-approve "tfplan-$DEPLOYMENT"
   stage: main
   variables:
     COMPONENT: $[[ inputs.component ]]
@@ -50,9 +50,9 @@ $[[ inputs.stack ]]_$[[ inputs.component ]]_$[[ inputs.deployment ]]_plan:
   image: nixos/nix
   needs: $[[ inputs.plan_needs ]]
   script:
-    - tofu -chdir=terraform/$STACK/$COMPONENT init -backend-config=deployments/$DEPLOYMENT/backend.tfbackend -backend-config="path=terraform.tfstate-$DEPLOYMENT"
-    - tofu -chdir=terraform/$STACK/$COMPONENT validate
-    - tofu -chdir=terraform/$STACK/$COMPONENT plan -var-file=deployments/$DEPLOYMENT/terraform.tfvars -out=tfplan-$DEPLOYMENT
+    - tofu -chdir="terraform/$STACK/$COMPONENT" init -backend-config="deployments/$DEPLOYMENT/backend.tfbackend" -backend-config="path=terraform.tfstate-$DEPLOYMENT"
+    - tofu -chdir="terraform/$STACK/$COMPONENT" validate
+    - tofu -chdir="terraform/$STACK/$COMPONENT" plan -var-file="deployments/$DEPLOYMENT/terraform.tfvars" -out="tfplan-$DEPLOYMENT"
   stage: main
   variables:
     COMPONENT: $[[ inputs.component ]]

@@ -1,3 +1,85 @@
+checks:
+  before_script:
+    - |-
+      # Convert a changes.paths glob to an ERE (unanchored).
+      # Use placeholders for ** patterns first, then convert *, then restore
+      # placeholders — this prevents the * in ERE replacements (e.g. .*)
+      # from being incorrectly re-converted by the s|\*|[^/]*| step.
+      #   /**/   →  /(.*/)?   (zero or more intermediate directories)
+      #   /**    →  (/.*)?    (optional slash + anything, at end)
+      #   **/    →  (.*/)?    (zero or more leading directories)
+      #   **     →  .*        (any characters including slashes)
+      #   *      →  [^/]*     (any characters within a single path component)
+      #   .      →  \.        (literal dot)
+      glob_to_regex() {
+      	printf '%s' "$1" |
+      		sed \
+      			-e 's/\./\\./g' \
+      			-e 's|/\*\*/|__DIRANY__|g' \
+      			-e 's|/\*\*|__SLASHANY__|g' \
+      			-e 's|\*\*/|__ANYSLASH__|g' \
+      			-e 's|\*\*|__ANYANY__|g' \
+      			-e 's|\*|[^/]*|g' \
+      			-e 's|__DIRANY__|/(.*/)?|g' \
+      			-e 's|__SLASHANY__|(/.*)?|g' \
+      			-e 's|__ANYSLASH__|(.*/)?|g' \
+      			-e 's|__ANYANY__|.*|g'
+      }
+
+      case "$variant" in
+      docs) set -- 'docs/**' README.md 'dev/ci/**' ;;
+      shell) set -- '**/*.sh' 'dev/ci/**' ;;
+      tf) set -- 'terraform/**/*.tf' 'dev/ci/**' ;;
+      *) set -- ;;
+      esac
+      command -v sed >/dev/null || set --
+      re=""
+      for glob; do re="${re:+$re|}$(glob_to_regex "$glob")"; done
+      [ -n "$re" ] && re="^($re)$"
+      base="${CI_MERGE_REQUEST_DIFF_BASE_SHA:-$CI_COMMIT_BEFORE_SHA}"
+      if [ -n "$re" ] && [ -n "$base" ] && [ "${base#0000000}" = "$base" ] &&
+        git fetch --quiet --depth=1 origin "$base" &&
+        files=$(git diff --name-only "$base" HEAD) &&
+        ! printf '%s\n' "$files" | grep -qE "$re"; then
+        echo "No changes for variant $variant, skipping."
+        exit 0
+      fi
+  image: nixos/nix
+  parallel:
+    matrix:
+      - check:
+          - docs
+        variant:
+          - docs
+      - check:
+          - shell
+        variant:
+          - shell
+      - check:
+          - tf
+        variant:
+          - tf
+  rules:
+    - changes:
+        compare_to: $CI_DEFAULT_BRANCH
+        paths:
+          - terraform/**/*.tf
+          - dev/ci/**
+          - '**/*.sh'
+          - docs/**
+          - README.md
+      if: $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $CI_DEFAULT_BRANCH
+    - changes:
+        paths:
+          - terraform/**/*.tf
+          - dev/ci/**
+          - '**/*.sh'
+          - docs/**
+          - README.md
+      if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  script:
+    - echo running check ${check}
+  stage: main
 default:
   image: alpine
 include:
@@ -250,6 +332,7 @@ include:
               - terraform/modules/component/**
           if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       deployment: dev
+      plan_needs: []
       rules:
         - changes:
             compare_to: $CI_DEFAULT_BRANCH
@@ -273,6 +356,7 @@ include:
               - terraform/modules/component/**
           if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       deployment: stg
+      plan_needs: []
       rules:
         - changes:
             compare_to: $CI_DEFAULT_BRANCH
@@ -296,6 +380,7 @@ include:
               - terraform/modules/component/**
           if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       deployment: dev
+      plan_needs: []
       rules:
         - changes:
             compare_to: $CI_DEFAULT_BRANCH
@@ -319,6 +404,7 @@ include:
               - terraform/modules/component/**
           if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       deployment: stg
+      plan_needs: []
       rules:
         - changes:
             compare_to: $CI_DEFAULT_BRANCH
@@ -648,6 +734,7 @@ include:
               - terraform/modules/component/**
           if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       deployment: dev
+      plan_needs: []
       rules:
         - changes:
             compare_to: $CI_DEFAULT_BRANCH
@@ -671,6 +758,7 @@ include:
               - terraform/modules/component/**
           if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       deployment: stg
+      plan_needs: []
       rules:
         - changes:
             compare_to: $CI_DEFAULT_BRANCH
@@ -694,6 +782,7 @@ include:
               - terraform/modules/component/**
           if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       deployment: dev
+      plan_needs: []
       rules:
         - changes:
             compare_to: $CI_DEFAULT_BRANCH
@@ -717,6 +806,7 @@ include:
               - terraform/modules/component/**
           if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       deployment: stg
+      plan_needs: []
       rules:
         - changes:
             compare_to: $CI_DEFAULT_BRANCH
