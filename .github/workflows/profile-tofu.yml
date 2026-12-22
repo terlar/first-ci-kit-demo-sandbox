@@ -7,6 +7,7 @@ jobs:
     env:
       NIX_CONFIG: experimental-features = nix-command flakes
       TF_IN_AUTOMATION: "1"
+    if: ${{ github.event_name == 'push' }}
     needs:
       - plan
     runs-on: ubuntu-latest
@@ -23,7 +24,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: ${{ inputs.stack }}-${{ inputs.component }}-${{ inputs.deployment }}-plan
-          path: terraform/${{ env.STACK }}/${{ env.COMPONENT }}/tfplan-${{ env.DEPLOYMENT }}
+          path: terraform/${{ env.STACK }}/${{ env.COMPONENT }}
       - run: tofu -chdir="terraform/$STACK/$COMPONENT" init -backend-config="deployments/$DEPLOYMENT/backend.tfbackend" -backend-config="path=terraform.tfstate-$DEPLOYMENT"
       - run: tofu -chdir="terraform/$STACK/$COMPONENT" apply -auto-approve "tfplan-$DEPLOYMENT"
   plan:

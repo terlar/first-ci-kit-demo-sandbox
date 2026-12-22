@@ -13,7 +13,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 source tests/lib.sh
 
-TIMEOUT=${TIMEOUT:-1800}
+# Public hosts, whatever the default gh/glab context is (e.g. a corporate host).
+export GH_HOST=github.com GITLAB_HOST=gitlab.com
+
 POLL=${POLL:-20}
 
 die() { echo "error: $*" >&2; exit 2; }
@@ -38,10 +40,21 @@ repo_for() {
 ensure_remote() {
 	local platform=$1 url
 	case "$platform" in
-	github) url="git@github.com:$(repo_for github).git" ;;
-	gitlab) url="git@gitlab.com:$(repo_for gitlab).git" ;;
+	github) url="https://github.com/$(repo_for github).git" ;;
+	gitlab) url="https://gitlab.com/$(repo_for gitlab).git" ;;
 	esac
 	git remote get-url "sandbox-$platform" >/dev/null 2>&1 || git remote add "sandbox-$platform" "$url"
+}
+
+# Push over https using the gh/glab credential helpers (no SSH key needed).
+sandbox_push() { # platform git-push-args...
+	local platform=$1 helper
+	shift
+	case "$platform" in
+	github) helper="!gh auth git-credential" ;;
+	gitlab) helper="!glab auth git-credential" ;;
+	esac
+	git -c "credential.helper=" -c "credential.helper=$helper" push "sandbox-$platform" "$@"
 }
 
 # ---- GitHub ----
@@ -126,7 +139,7 @@ cmd_sync() {
 	local platform
 	for platform in github gitlab; do
 		ensure_remote "$platform"
-		git push --force "sandbox-$platform" HEAD:refs/heads/main
+		sandbox_push "$platform" --force HEAD:refs/heads/main
 	done
 }
 
@@ -149,7 +162,7 @@ run_scenario() { # scenario platform
 		cd "$work"
 		change
 		git add -A
-		git -c user.name=scenario -c user.email=scenario@example.invalid commit -qm "test: $name $RUN_ID"
+		git -c commit.gpgsign=false -c user.name=scenario -c user.email=scenario@example.invalid commit -qm "test: $name $RUN_ID"
 	)
 	sha=$(git -C "$work" rev-parse HEAD)
 	branch="scenario/$name-$RUN_ID"
@@ -158,14 +171,14 @@ run_scenario() { # scenario platform
 	case "$event" in
 	push)
 		cmd_sync
-		git push "sandbox-$platform" "$sha:refs/heads/main"
+		sandbox_push "$platform" "$sha:refs/heads/main"
 		;;
 	pr)
-		git push "sandbox-$platform" "$sha:refs/heads/$branch"
+		sandbox_push "$platform" "$sha:refs/heads/$branch"
 		if [ "$platform" = github ]; then github_open_pr "$branch" "$name" "$desc"; else gitlab_open_mr "$branch" "$name" "$desc"; fi
 		;;
 	branch-push)
-		git push "sandbox-$platform" "$sha:refs/heads/$branch"
+		sandbox_push "$platform" "$sha:refs/heads/$branch"
 		;;
 	*) die "unknown event '$event'" ;;
 	esac

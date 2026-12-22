@@ -90,6 +90,8 @@
 
       deploy = {
         tags = [ "profile:tofu" ];
+        # Deploy only from pushes (the caller's event); pull requests just plan.
+        github-actions."if" = "\${{ github.event_name == 'push' }}";
         env.TF_IN_AUTOMATION = "1";
         needs = [ { job = "plan"; } ];
         commands = [
@@ -98,7 +100,8 @@
         ];
         artifacts.download = {
           name = "\${{ inputs.stack }}-\${{ inputs.component }}-\${{ inputs.deployment }}-plan";
-          path = "terraform/$STACK/$COMPONENT/tfplan-$DEPLOYMENT";
+          # The artifact holds the single file tfplan-$DEPLOYMENT; download into its directory.
+          path = "terraform/$STACK/$COMPONENT";
         };
       };
     };
